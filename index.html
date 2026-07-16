@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoulFlow · 커뮤니티 수련 기록</title>
+
+  <!-- Supabase 공식 자바스크립트 라이브러리 (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --brand:  #16a37b;   /* SoulFlow 그린 */
+      --brand2: #d4a017;   /* 포인트 골드 */
+      --bg:     #f6f7f5;
+      --card:   #ffffff;
+      --text:   #24312c;
+      --muted:  #7b8a83;
+      --line:   #e6eae7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, var(--brand), #0d7a5a);
+      color: #fff;
+      padding: 32px 20px 28px;
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: 1.7rem; letter-spacing: -0.5px; }
+    header p  { margin: 6px 0 0; opacity: .9; font-size: .95rem; }
+    main { max-width: 680px; margin: 0 auto; padding: 20px 16px 60px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.03);
+    }
+    label { display:block; font-size:.82rem; color: var(--muted); margin: 10px 0 4px; }
+    input, textarea, select {
+      width: 100%; padding: 11px 12px; border: 1px solid var(--line);
+      border-radius: 10px; font-size: 1rem; font-family: inherit; background:#fff;
+    }
+    textarea { resize: vertical; min-height: 84px; }
+    .row { display:flex; gap:10px; }
+    .row > div { flex:1; }
+    .counter { text-align:right; font-size:.75rem; color: var(--muted); margin-top:2px; }
+
+    button {
+      cursor: pointer; border: none; border-radius: 10px;
+      font-size: 1rem; font-weight: 600; font-family: inherit;
+    }
+    .btn-primary {
+      background: var(--brand); color:#fff; padding: 12px 18px; width:100%;
+      margin-top: 14px; transition: opacity .15s;
+    }
+    .btn-primary:hover { opacity:.92; }
+    .btn-primary:disabled { opacity:.5; cursor: not-allowed; }
+
+    .search-bar { display:flex; gap:8px; margin: 4px 0 16px; }
+    .search-bar input { flex:1; }
+    .search-bar button { background:#eef2f0; color: var(--text); padding: 0 16px; }
+
+    .post {
+      background: var(--card); border:1px solid var(--line);
+      border-radius:12px; padding:14px 16px; margin-bottom:10px;
+    }
+    .post .top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+    .post .who { font-weight:700; }
+    .post .badge {
+      display:inline-block; font-size:.72rem; background: #eef7f2; color: var(--brand);
+      padding:2px 8px; border-radius:999px; margin-left:6px; font-weight:600;
+    }
+    .post .when { font-size:.75rem; color: var(--muted); white-space:nowrap; }
+    .post .msg { margin:8px 0 10px; white-space: pre-wrap; word-break: break-word; }
+    .like {
+      background:none; border:1px solid var(--line); border-radius:999px;
+      padding:5px 12px; font-size:.85rem; color:var(--muted); font-weight:600;
+    }
+    .like:hover { border-color: var(--brand2); color: var(--brand2); }
+
+    .empty, .status { text-align:center; color: var(--muted); padding: 24px; font-size:.92rem; }
+    .warn {
+      background:#fff6e5; border:1px solid #f2d99a; color:#8a6d1a;
+      border-radius:12px; padding:14px 16px; margin-bottom:16px; font-size:.9rem;
+    }
+    .warn code { background:#fff; padding:1px 5px; border-radius:5px; }
+    footer { text-align:center; color:var(--muted); font-size:.78rem; padding: 20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🧘 SoulFlow 커뮤니티</h1>
+    <p>오늘의 요가·명상 수련을 한 줄로 남겨보세요. 남긴 글은 계속 저장됩니다.</p>
+  </header>
+
+  <main>
+    <!-- 설정 안내 (키를 안 넣었을 때만 보임) -->
+    <div id="setupWarn" class="warn" style="display:none;">
+      ⚙️ <b>아직 백엔드에 연결되지 않았어요.</b><br />
+      <code>index.html</code> 파일 위쪽의 <code>SUPABASE_URL</code>과
+      <code>SUPABASE_ANON_KEY</code>를 내 Supabase 값으로 바꿔주세요.
+      (자세한 방법은 <code>제출_안내.md</code> 참고)
+    </div>
+
+    <!-- 글쓰기 카드 -->
+    <section class="card">
+      <div class="row">
+        <div>
+          <label for="nickname">닉네임</label>
+          <input id="nickname" maxlength="20" placeholder="예: 평화로운수련생" />
+        </div>
+        <div>
+          <label for="practice">오늘의 수련</label>
+          <select id="practice">
+            <option value="">선택 안 함</option>
+            <option>하타 요가</option>
+            <option>빈야사 요가</option>
+            <option>명상</option>
+            <option>호흡 수련</option>
+            <option>스트레칭</option>
+          </select>
+        </div>
+      </div>
+      <label for="message">한 줄 기록</label>
+      <textarea id="message" maxlength="500" placeholder="오늘 어떤 수련을 하셨나요? 느낀 점을 자유롭게 남겨보세요."></textarea>
+      <div class="counter"><span id="msgCount">0</span> / 500</div>
+      <button id="submitBtn" class="btn-primary">기록 남기기</button>
+    </section>
+
+    <!-- 검색 -->
+    <div class="search-bar">
+      <input id="search" placeholder="🔍 기록 검색 (닉네임·내용)" />
+      <button id="searchBtn">검색</button>
+      <button id="resetBtn" title="전체 보기">전체</button>
+    </div>
+
+    <!-- 목록 -->
+    <div id="list"><div class="status">불러오는 중…</div></div>
+  </main>
+
+  <footer>SoulFlow · 소울매트 커뮤니티 · 백엔드: Supabase</footer>
+
+  <script>
+    // ============================================================
+    // ① 여기에 내 Supabase 값 2개를 붙여넣으세요.
+    //    Supabase → Project Settings → Data API / API Keys 에서 복사
+    //    ⚠️ 여기 넣는 anon(public) 키는 "공개돼도 되는" 키입니다.
+    //       (RLS가 켜져 있어야 안전!) 절대 service_role 키는 넣지 마세요.
+    // ============================================================
+    const SUPABASE_URL      = "https://cxolhjopkaqjzlawjqda.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_wqHArfc2fZSHdqC-TBk6Rg_CwoK_wqP";
+    // ============================================================
+
+    const configured =
+      SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY.length > 20;
+
+    let db = null;
+    if (configured) {
+      db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    } else {
+      document.getElementById("setupWarn").style.display = "block";
+    }
+
+    // --- 요소 참조 ---
+    const $ = (id) => document.getElementById(id);
+    const listEl = $("list");
+
+    // 글자 수 카운터
+    $("message").addEventListener("input", (e) => {
+      $("msgCount").textContent = e.target.value.length;
+    });
+
+    // 날짜를 보기 좋게
+    function timeAgo(iso) {
+      const d = new Date(iso);
+      const diff = (Date.now() - d.getTime()) / 1000;
+      if (diff < 60) return "방금 전";
+      if (diff < 3600) return Math.floor(diff / 60) + "분 전";
+      if (diff < 86400) return Math.floor(diff / 3600) + "시간 전";
+      return d.toLocaleDateString("ko-KR");
+    }
+
+    // XSS 방지: 사용자가 넣은 텍스트를 그대로 innerHTML에 넣지 않고 이스케이프
+    function esc(s) {
+      return (s ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    // --- 목록 불러오기 (검색어 있으면 필터) ---
+    async function loadPosts(keyword = "") {
+      if (!db) { listEl.innerHTML = ""; return; }
+      listEl.innerHTML = '<div class="status">불러오는 중…</div>';
+
+      let query = db.from("posts").select("*").order("created_at", { ascending: false }).limit(100);
+      if (keyword.trim()) {
+        // 닉네임 또는 내용에 키워드가 포함된 글만 (백엔드에서 필터)
+        const k = keyword.trim();
+        query = query.or(`nickname.ilike.%${k}%,message.ilike.%${k}%`);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        listEl.innerHTML = '<div class="status">불러오기 오류: ' + esc(error.message) + "</div>";
+        return;
+      }
+      if (!data || data.length === 0) {
+        listEl.innerHTML = '<div class="empty">아직 기록이 없어요. 첫 기록을 남겨보세요! 🌱</div>';
+        return;
+      }
+
+      listEl.innerHTML = data.map((p) => `
+        <div class="post">
+          <div class="top">
+            <div>
+              <span class="who">${esc(p.nickname)}</span>
+              ${p.practice ? `<span class="badge">${esc(p.practice)}</span>` : ""}
+            </div>
+            <span class="when">${timeAgo(p.created_at)}</span>
+          </div>
+          <div class="msg">${esc(p.message)}</div>
+          <button class="like" data-id="${p.id}">🙏 응원 ${p.likes}</button>
+        </div>
+      `).join("");
+
+      // 좋아요 버튼 연결
+      listEl.querySelectorAll(".like").forEach((btn) => {
+        btn.addEventListener("click", () => likePost(btn.dataset.id, btn));
+      });
+    }
+
+    // --- 글 저장하기 ---
+    async function submitPost() {
+      if (!db) { alert("먼저 Supabase 키를 설정해주세요."); return; }
+      const nickname = $("nickname").value.trim();
+      const practice = $("practice").value || null;
+      const message  = $("message").value.trim();
+
+      // 화면(프론트)에서 1차 확인
+      if (!nickname) { alert("닉네임을 입력해주세요."); return; }
+      if (!message)  { alert("기록 내용을 입력해주세요."); return; }
+
+      const btn = $("submitBtn");
+      btn.disabled = true; btn.textContent = "저장 중…";
+
+      // likes:0 으로만 저장 (백엔드 RLS 규칙과 일치)
+      const { error } = await db.from("posts").insert({ nickname, practice, message, likes: 0 });
+
+      btn.disabled = false; btn.textContent = "기록 남기기";
+      if (error) { alert("저장 실패: " + error.message); return; }
+
+      // 성공 → 입력창 비우고 목록 새로고침
+      $("message").value = ""; $("msgCount").textContent = "0";
+      await loadPosts();
+    }
+
+    // --- 좋아요(+1): 백엔드 함수 호출 ---
+    async function likePost(id, btn) {
+      if (!db) return;
+      const { error } = await db.rpc("increment_like", { post_id: id });
+      if (error) { alert("응원 실패: " + error.message); return; }
+      // 화면 숫자만 즉시 +1
+      const now = parseInt(btn.textContent.replace(/[^0-9]/g, "")) + 1;
+      btn.textContent = "🙏 응원 " + now;
+    }
+
+    // --- 이벤트 연결 ---
+    $("submitBtn").addEventListener("click", submitPost);
+    $("searchBtn").addEventListener("click", () => loadPosts($("search").value));
+    $("search").addEventListener("keydown", (e) => { if (e.key === "Enter") loadPosts($("search").value); });
+    $("resetBtn").addEventListener("click", () => { $("search").value = ""; loadPosts(); });
+
+    // 시작
+    loadPosts();
+  </script>
+</body>
+</html>
